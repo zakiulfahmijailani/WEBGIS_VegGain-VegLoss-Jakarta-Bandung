@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Vegetation Change: Jakarta & Bandung</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* Legend Styling */
+        .legend {
+            background: white;
+            padding: 15px;
+            line-height: 1.5;
+            color: #333;
+            border-radius: 8px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+            font-family: 'Segoe UI', Arial, sans-serif;
+            min-width: 210px;
+        }
+
+        .legend h4 {
+            margin: 0 0 10px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 5px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .legend-icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            border-radius: 3px;
+        }
+
+        /* Slider Control Styling */
+        .slider-control {
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+            font-family: 'Segoe UI', sans-serif;
+            width: 200px;
+        }
+
+        .slider-control input {
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        .slider-label {
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        /* Section Headers in Layer Control */
+        .leaflet-control-layers-separator {
+            height: 0;
+            border-top: 1px solid #ddd;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // 1. Initialize Map (FOCUSED ON BANDUNG)
+        var map = L.map('map').setView([-6.9175, 107.6191], 12);
+
+        // 2. Define Basemaps
+        var cartoLight = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap, © CARTO',
+            maxZoom: 20
+        });
+
+        var satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+        });
+
+        cartoLight.addTo(map);
+
+        // 3. Create Layer Groups
+        // JAKARTA GROUPS
+        var jktBoundaryLayer = L.layerGroup().addTo(map);
+        var jktLossLayer = L.layerGroup().addTo(map);
+        var jktGainLayer = L.layerGroup().addTo(map);
+
+        // BANDUNG GROUPS
+        var bdgBoundaryLayer = L.layerGroup().addTo(map);
+        var bdgLossLayer = L.layerGroup().addTo(map);
+        var bdgGainLayer = L.layerGroup().addTo(map);
+
+        // 4. Global References (for Opacity Slider)
+        var geojsonRefs = {
+            jktLoss: null,
+            jktGain: null,
+            bdgLoss: null,
+            bdgGain: null
+        };
+
+        // 5. Define Styles
+        const styleBoundary = { color: '#000000', weight: 3.5, fillColor: 'transparent', interactive: false };
+        const styleLoss = { fillColor: "#ff0000", color: "#ff0000", weight: 0, fillOpacity: 0.8 };
+        const styleGain = { fillColor: "#00cc00", color: "#00cc00", weight: 0, fillOpacity: 0.8 };
+
+        // 6. Load Data
+
+        // --- LOAD JAKARTA DATA ---
+        fetch('Jakarta_Boundary.geojson')
+            .then(r => r.json()).then(d => L.geoJSON(d, { style: styleBoundary }).addTo(jktBoundaryLayer))
+            .catch(e => console.log("Missing Jakarta_Boundary"));
+
+        fetch('jakarta_veg_loss.geojson')
+            .then(r => r.json()).then(d => {
+                geojsonRefs.jktLoss = L.geoJSON(d, {
+                    style: styleLoss,
+                    onEachFeature: (f, l) => l.bindPopup("<b>Jakarta</b><br>Vegetation Loss")
+                });
+                geojsonRefs.jktLoss.addTo(jktLossLayer);
+            }).catch(e => console.log("Missing jakarta_veg_loss"));
+
+        fetch('jakarta_veg_gain.geojson')
+            .then(r => r.json()).then(d => {
+                geojsonRefs.jktGain = L.geoJSON(d, {
+                    style: styleGain,
+                    onEachFeature: (f, l) => l.bindPopup("<b>Jakarta</b><br>Vegetation Gain")
+                });
+                geojsonRefs.jktGain.addTo(jktGainLayer);
+            }).catch(e => console.log("Missing jakarta_veg_gain"));
+
+        // --- LOAD BANDUNG DATA ---
+        fetch('Bandung_Boundary.geojson')
+            .then(r => r.json()).then(d => L.geoJSON(d, { style: styleBoundary }).addTo(bdgBoundaryLayer))
+            .catch(e => console.log("Missing Bandung_Boundary"));
+
+        fetch('Bandung_veg_loss.geojson')
+            .then(r => r.json()).then(d => {
+                geojsonRefs.bdgLoss = L.geoJSON(d, {
+                    style: styleLoss,
+                    onEachFeature: (f, l) => l.bindPopup("<b>Bandung</b><br>Vegetation Loss")
+                });
+                geojsonRefs.bdgLoss.addTo(bdgLossLayer);
+            }).catch(e => console.log("Missing Bandung_veg_loss"));
+
+        fetch('Bandung_veg_gain.geojson')
+            .then(r => r.json()).then(d => {
+                geojsonRefs.bdgGain = L.geoJSON(d, {
+                    style: styleGain,
+                    onEachFeature: (f, l) => l.bindPopup("<b>Bandung</b><br>Vegetation Gain")
+                });
+                geojsonRefs.bdgGain.addTo(bdgGainLayer);
+            }).catch(e => console.log("Missing Bandung_veg_gain"));
+
+
+        // 7. Layer Controls
+        var baseMaps = { "Clean Map": cartoLight, "Satellite": satellite };
+        var overlayMaps = {
+            "<b>Jakarta Boundary</b>": jktBoundaryLayer,
+            "<span style='color:red'>Jakarta Loss</span>": jktLossLayer,
+            "<span style='color:green'>Jakarta Gain</span>": jktGainLayer,
+            "-----------------": L.layerGroup(), // Separator
+            "<b>Bandung Boundary</b>": bdgBoundaryLayer,
+            "<span style='color:red'>Bandung Loss</span>": bdgLossLayer,
+            "<span style='color:green'>Bandung Gain</span>": bdgGainLayer
+        };
+
+        L.control.layers(baseMaps, overlayMaps, { collapsed: false }).addTo(map);
+
+        // 8. Legend
+        var legend = L.control({ position: 'bottomright' });
+        legend.onAdd = function (map) {
+            var div = L.DomUtil.create('div', 'legend');
+            div.innerHTML = `
+                <h4>Change Analysis (2017-2025)</h4>
+                <div class="legend-item"><div class="legend-icon" style="border: 3px solid black"></div> Boundary</div>
+                <div class="legend-item"><div class="legend-icon" style="background: #ff0000"></div> Veg Loss</div>
+                <div class="legend-item"><div class="legend-icon" style="background: #00cc00"></div> Veg Gain</div>
+            `;
+            return div;
+        };
+        legend.addTo(map);
+
+        // 9. Opacity Slider
+        var sliderControl = L.control({ position: 'bottomleft' });
+        sliderControl.onAdd = function (map) {
+            var div = L.DomUtil.create('div', 'slider-control');
+            div.innerHTML = `<span class="slider-label">Vegetation Transparency</span>
+                             <input id="opacitySlider" type="range" min="0" max="1" step="0.1" value="0.8">`;
+            L.DomEvent.disableClickPropagation(div);
+            return div;
+        };
+        sliderControl.addTo(map);
+
+        // Slider Logic
+        setTimeout(function () {
+            document.getElementById('opacitySlider').addEventListener('input', function (e) {
+                var val = parseFloat(e.target.value);
+                // Update ALL 4 vegetation layers
+                Object.values(geojsonRefs).forEach(layer => {
+                    if (layer) layer.eachLayer(l => l.setStyle({ fillOpacity: val, opacity: val }));
+                });
+            });
+        }, 1000);
+
+    </script>
+</body>
+
+</html>
